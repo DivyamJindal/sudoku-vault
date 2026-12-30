@@ -30,10 +30,12 @@ npm install -g .          # optional: gives you the `sudoku-vault` command
 ```
 
 Back up a 2FA seed (the text your service shows under "can't scan the QR code?").
-`JBSWY3DPEHPK3PXP` below is a well-known example value, not a real seed.
+The example below uses `JBSWY3DPEHPK3PXP`, a well-known sample value, not a real seed.
+Do not put a real secret on a command line (`echo`, `printf`): your shell history keeps it.
+An editor works too; `cat` as shown creates a file only you can read.
 
 ```console
-$ printf '%s' 'JBSWY3DPEHPK3PXP' > seed.txt
+$ (umask 077; cat > seed.txt)     # paste the seed, then press Ctrl-D twice (not Enter)
 $ node cli.js backup seed.txt -o sheets
 Verified and wrote 5 sheets (6 grids each) to sheets. Any 3 restore.
 $ ls sheets
@@ -104,6 +106,7 @@ Backing up 32 bytes is quick; backing up 4096 random bytes takes about 36 second
 ## Limits
 
 - The computer that creates or restores a backup sees the secret. Use one you trust, ideally offline. The input file, the sheet files, your typed files and your printer's memory are all copies you have to think about.
+- A secret typed into a command line stays in your shell history. Put it in a file as shown in the quick start, and remember your editor may keep swap or backup copies.
 - Whoever collects 3 sheets (your K), plus the passphrase if you set one, gets the secret.
 - Each sheet shows the set id, its number, K, and whether a passphrase is needed. The number of grids shows the rough size of the secret (after compression).
 - A sheet is all or nothing. Every printed clue is needed, so a smudged or unreadable grid can make that sheet unusable. The spare sheets are your protection.

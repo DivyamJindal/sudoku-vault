@@ -15,20 +15,29 @@ sheet.txt: one grid per line, in number order. Either the code printed under the
 (digits are clues, a letter is a run of blanks, a=1 ... z=26) or all 81 cells, "." or 0 for blank.`;
 
 let piped;
+const entered = answer => {
+  if (!answer) throw Error('no passphrase entered');
+  return answer;
+};
+
 // never echoed; reads lines from stdin when it is not a terminal
 async function ask(question) {
   if (!process.stdin.isTTY) {
     piped ??= fs.readFileSync(0, 'utf8').split(/\r?\n/);
-    return piped.shift() ?? '';
+    return entered(piped.shift());
   }
   // raw mode goes on before the prompt appears, so nothing typed at it is echoed by the terminal
   const rl = readline.createInterface({ input: process.stdin, output: new Writable({ write: (c, e, done) => done() }), terminal: true });
   process.stderr.write(question);
   rl.on('SIGINT', () => process.exit(130));
-  const answer = await new Promise(resolve => rl.question('', resolve));
+  // Ctrl-D closes readline without answering; after an answer the later resolve does nothing
+  const answer = await new Promise(resolve => {
+    rl.on('close', () => resolve(''));
+    rl.question('', resolve);
+  });
   rl.close();
   process.stderr.write('\n');
-  return answer;
+  return entered(answer);
 }
 
 const mustNotExist = f => { if (fs.existsSync(f)) throw Error(`${f} already exists, not overwriting`); };

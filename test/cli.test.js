@@ -101,6 +101,33 @@ test('passphrase is read from stdin, not arguments', () => {
   assert.match(cli(['backup', at('secret'), '-o', at('z'), '--passphrase'], 'a\nb\n').stderr, /do not match/);
 });
 
+const noExpect = spawnSync('expect', ['-v']).error && 'expect is not installed';
+// Ctrl-D at the real (terminal) prompt
+const ctrlD = args => spawnSync('expect', ['-c', `set timeout 60
+spawn {${process.execPath}} {${path.join(__dirname, '../cli.js')}} ${args.map(a => `{${a}}`).join(' ')}
+expect "Passphrase: "
+send "\\004"
+expect eof
+exit [lindex [wait] 3]`], { encoding: 'utf8' });
+
+test('no passphrase entered is an error', { skip: noExpect }, () => {
+  for (const args of [['backup', at('secret'), '-o', at('none'), '--passphrase'], ['restore', ...typeOut('locked', 1, 2, 3), '-o', at('none'), '--passphrase']]) {
+    const r = ctrlD(args);
+    assert.strictEqual(r.status, 1, `${args[0]}: ${r.stdout}`);
+    assert.match(r.stdout, /no passphrase entered/);
+    assert(!fs.existsSync(at('none')));
+  }
+});
+
+test('closed stdin is an error', () => {
+  for (const args of [['backup', at('secret'), '-o', at('none')], ['restore', ...typeOut('locked', 1, 2, 3), '-o', at('none')]]) {
+    const r = cli([...args, '--passphrase'], '');
+    assert.strictEqual(r.status, 1);
+    assert.match(r.stderr, /no passphrase entered/);
+    assert(!fs.existsSync(at('none')));
+  }
+});
+
 test('refuses oversize input and bad numbers', () => {
   fs.writeFileSync(at('big'), Buffer.alloc(4097));
   assert.match(cli(['backup', at('big'), '-o', at('no')]).stderr, /1 to 4096/);
