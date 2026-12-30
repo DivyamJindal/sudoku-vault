@@ -3,7 +3,7 @@
 Back up a small secret (a 2FA seed, recovery codes, a key) on paper, as sudoku puzzles.
 By default you get 5 sheets and **any 3 of them** restore the secret.
 
-[Web page](https://divyamjindal.github.io/sudoku-vault/) · [How a message fits in a sudoku](https://divyamjindal.github.io/sudoku-vault/explain.html) · [Secret note puzzles](https://divyamjindal.github.io/sudoku-vault/note.html)
+[Web page](https://sudoku-vault-4qa.pages.dev/) · [How a message fits in a sudoku](https://sudoku-vault-4qa.pages.dev/explain) · [Secret note puzzles](https://sudoku-vault-4qa.pages.dev/note)
 
 > **Unaudited code.** Nobody independent has reviewed it. Do not make these sheets the only copy of something you cannot afford to lose.
 
