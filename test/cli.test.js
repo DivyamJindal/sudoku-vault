@@ -34,6 +34,41 @@ test('backup, type three sheets, restore', () => {
   assert.deepStrictEqual(fs.readFileSync(at('restored')), secret);
 });
 
+// the compact code printed under each grid: digits are clues, letters are runs of blanks
+const codes = html => [...html.matchAll(/<code class="line">([^<]*)<\/code>/g)].map(m => m[1]);
+
+test('compact codes printed on the sheet restore, in either case', () => {
+  const files = [2, 3, 4].map(i => {
+    const html = fs.readFileSync(at(`plain/sheet-${i}-of-5.html`), 'utf8');
+    const lines = codes(html);
+    assert.strictEqual(lines.length, 8);
+    const expanded = lines.map(l => l.replace(/[a-z]/g, c => '.'.repeat(c.charCodeAt(0) - 96)));
+    assert.strictEqual(expanded.join('\n') + '\n', typed(html));
+    const f = at(`compact-${i}.txt`);
+    // upper case, stray spaces and a mix with the 81-character form are all fine
+    fs.writeFileSync(f, [expanded[0], lines[1].toUpperCase(), ` ${lines[2].slice(0, 9)} ${lines[2].slice(9)}`, ...lines.slice(3)].join('\r\n'));
+    return f;
+  });
+  const r = cli(['restore', ...files, '-o', at('from-compact')]);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.deepStrictEqual(fs.readFileSync(at('from-compact')), secret);
+});
+
+test('bad compact lines name file and line', () => {
+  const f = at('bad.txt');
+  for (const [line, message] of [
+    ['zzz', /bad\.txt line 2: .*78 cells/],
+    ['zzzd', /bad\.txt line 2: .*82 cells/],
+    ['1zzz.', /bad\.txt line 2: /],
+    ['0zzzb', /bad\.txt line 2: /],
+    ['zzz!c', /bad\.txt line 2: /],
+  ]) {
+    fs.writeFileSync(f, `zzzc\n${line}\n`);
+    assert.match(cli(['restore', f, '-o', at('x')]).stderr, message, line);
+  }
+  assert(!fs.existsSync(at('x')));
+});
+
 test('never overwrites', () => {
   fs.writeFileSync(at('keep'), 'mine');
   const r = cli(['restore', ...typeOut('plain', 1, 2, 3), '-o', at('keep')]);

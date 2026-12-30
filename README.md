@@ -47,13 +47,18 @@ sheet-5-of-5.html
 Open each file in a browser and print it (or save as PDF), then delete `seed.txt` and `sheets/`.
 Store the sheets in different places.
 
-To restore, take any 3 sheets and type each into its own text file: one line per grid, in number order,
-81 characters reading row by row, `.` or `0` for a blank. Spaces are ignored. The first two lines of one such file:
+To restore, take any 3 sheets. Under every grid is a short code: digits are the clues, and a letter is a
+run of blank cells (`a` = 1, `b` = 2, ... `z` = 26). Type each code as one line, in number order, one text
+file per sheet. The first two lines of one such file:
 
 ```
-.....6.7....1..5...7.98.1.4.4....8.2..1.4...5..9.7.3..1...3....3.8....2.4....2...
-.1...6.4....3.5..2.6......1.4..2.3.6.......9...8.4.1....1.8....8.5......9..2...6.
+c2a8a6d5a4d2a31c4a4f8d8a3a7b9a3a1b3c5b2a6a7d1a9d7c
+a5a1a6a4b3a8a4b7a4a7d8a1d6a4d6a7h31c3a7d4a9f7d2a9a
 ```
+
+Upper case works too and spaces are ignored. If a code is unreadable, type that grid as all 81 cells instead,
+row by row, with `.` or `0` for a blank; both forms can be mixed in one file. A code that does not add up to
+exactly 81 cells is rejected with its file and line number.
 
 ```console
 $ node cli.js restore a.txt b.txt -o out.txt
@@ -78,16 +83,16 @@ sudoku-vault restore <sheet.txt...> -o <file> [--passphrase]
 
 ## How much typing is a restore?
 
-A lot. Every grid is one 81-character line, about 24 of them digits and the rest dots.
-With the default 3-of-5 and incompressible input:
+Quite a lot. You type one code per grid, about 47 characters each.
+With the default 3-of-5 and random (incompressible) input, measured over many backups:
 
-| Secret | Grids per sheet | A4 pages per sheet | Characters typed (3 sheets) |
-|---|---|---|---|
-| 16 bytes | 6 | 1 | 1,458 |
-| 32 bytes | 8 | 2 | 1,944 |
-| 64 bytes | 14 | 3 | 3,402 |
-| 32 bytes + passphrase | 14 | 3 | 3,402 |
-| 4096 bytes (maximum) | 686 | 115 | 166,698 |
+| Secret | Grids per sheet | A4 pages per sheet | Characters typed (3 sheets), average | Same as 81-cell lines |
+|---|---|---|---|---|
+| 16 bytes | 6 | 1 | about 850 | 1,458 |
+| 32 bytes | 8 | 2 | about 1,140 | 1,944 |
+| 64 bytes | 14 | 3 | about 1,990 | 3,402 |
+| 32 bytes + passphrase | 14 | 3 | about 2,000 | 3,402 |
+| 4096 bytes (maximum) | 686 | 115 | about 97,000 | 166,698 |
 
 In practice this is for secrets of tens of bytes. The 4096-byte limit works, but nobody wants to type it.
 

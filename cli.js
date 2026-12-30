@@ -9,7 +9,10 @@ const { sheetHtml } = require('./src/sheet.js');
 
 const USAGE = `usage:
   sudoku-vault backup <file> -o <dir> [-k 3] [-n 5] [--passphrase]
-  sudoku-vault restore <sheet.txt...> -o <file> [--passphrase]`;
+  sudoku-vault restore <sheet.txt...> -o <file> [--passphrase]
+
+sheet.txt: one grid per line, in number order. Either the code printed under the grid
+(digits are clues, a letter is a run of blanks, a=1 ... z=26) or all 81 cells, "." or 0 for blank.`;
 
 let piped;
 // never echoed; reads lines from stdin when it is not a terminal
@@ -36,8 +39,18 @@ function readTyped(file) {
   fs.readFileSync(file, 'utf8').split('\n').forEach((raw, i) => {
     const line = raw.replace(/\s/g, '');
     if (!line) return;
-    if (!/^[0-9.]{81}$/.test(line)) throw Error(`${file} line ${i + 1}: expected 81 characters of 0-9 or ".", got ${line.length === 81 ? 'another character' : line.length}`);
-    grids.push(Array.from(line, Number).map(d => d || 0));
+    const bad = why => Error(`${file} line ${i + 1}: ${why}`);
+    let cells = line;
+    if (!/^[0-9.]{81}$/.test(line)) {
+      // compact code: 1-9 are clues, a letter is a run of blanks (a=1 ... z=26)
+      if (!/^[1-9a-z]+$/i.test(line)) {
+        const got = line.length === 81 ? 'another character' : line.length;
+        throw bad(`expected the code under the grid (digits 1-9 and letters) or 81 characters of 0-9 or ".", got ${got}`);
+      }
+      cells = line.toLowerCase().replace(/[a-z]/g, c => '.'.repeat(c.charCodeAt(0) - 96));
+      if (cells.length !== 81) throw bad(`the code covers ${cells.length} cells, a grid has 81`);
+    }
+    grids.push(Array.from(cells, c => Number(c) || 0));
   });
   return grids;
 }
