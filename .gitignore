@@ -5,3 +5,11 @@ node_modules/
 *.mp4
 out/
 .gstack/
+# quick-start files hold real secrets
+seed.txt
+sheets/
+a.txt
+b.txt
+c.txt
+out.txt
+restored.txt
