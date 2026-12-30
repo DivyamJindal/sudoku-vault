@@ -1,0 +1,11 @@
+{
+  "name": "sudoku-vault",
+  "version": "1.0.0",
+  "description": "Split a small secret into printable sudoku sheets; any K of N restore it.",
+  "bin": { "sudoku-vault": "cli.js" },
+  "files": ["cli.js", "src"],
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "repository": "github:DivyamJindal/sudoku-vault",
+  "license": "MIT"
+}

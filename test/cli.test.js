@@ -1,0 +1,74 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vault-'));
+test.after(() => fs.rmSync(dir, { recursive: true }));
+const at = f => path.join(dir, f);
+const cli = (args, input) => spawnSync(process.execPath, [path.join(__dirname, '../cli.js'), ...args], { encoding: 'utf8', input });
+
+// what a person would type from a printed sheet: one 81-character line per grid
+const typed = html => [...html.matchAll(/<table[\s\S]*?<\/table>/g)]
+  .map(t => [...t[0].matchAll(/<td>(\d?)<\/td>/g)].map(m => m[1] || '.').join(''))
+  .join('\n') + '\n';
+const typeOut = (out, ...sheets) => sheets.map(i => {
+  const f = at(`${out}-${i}.txt`);
+  fs.writeFileSync(f, typed(fs.readFileSync(at(`${out}/sheet-${i}-of-5.html`), 'utf8')));
+  return f;
+});
+
+const secret = crypto.randomBytes(32);
+fs.writeFileSync(at('secret'), secret);
+
+test('backup, type three sheets, restore', () => {
+  const b = cli(['backup', at('secret'), '-o', at('plain')]);
+  assert.strictEqual(b.status, 0, b.stderr);
+  assert.strictEqual(fs.readdirSync(at('plain')).length, 5);
+  const files = typeOut('plain', 5, 1, 3);
+  const r = cli(['restore', ...files, '-o', at('restored')]);
+  assert.strictEqual(r.status, 0, r.stderr);
+  assert.deepStrictEqual(fs.readFileSync(at('restored')), secret);
+});
+
+test('never overwrites', () => {
+  fs.writeFileSync(at('keep'), 'mine');
+  const r = cli(['restore', ...typeOut('plain', 1, 2, 3), '-o', at('keep')]);
+  assert.strictEqual(r.status, 1);
+  assert.match(r.stderr, /already exists/);
+  assert.strictEqual(fs.readFileSync(at('keep'), 'utf8'), 'mine');
+  assert.match(cli(['backup', at('secret'), '-o', at('plain')]).stderr, /already exists/);
+});
+
+test('typing errors name the file', () => {
+  const files = typeOut('plain', 1, 2, 3);
+  const lines = fs.readFileSync(files[1], 'utf8').split('\n');
+  lines[2] = lines[2].slice(1);
+  fs.writeFileSync(files[1], lines.join('\n'));
+  assert.match(cli(['restore', ...files, '-o', at('x')]).stderr, /plain-2\.txt line 3: .*got 80/);
+  assert.match(cli(['restore', files[0], files[2], '-o', at('x')]).stderr, /need 1 more/);
+  assert(!fs.existsSync(at('x')));
+});
+
+test('passphrase is read from stdin, not arguments', () => {
+  const b = cli(['backup', at('secret'), '-o', at('locked'), '--passphrase'], 'hunter2\nhunter2\n');
+  assert.strictEqual(b.status, 0, b.stderr);
+  const files = typeOut('locked', 1, 2, 3);
+  const bad = cli(['restore', ...files, '-o', at('y'), '--passphrase'], 'nope\n');
+  assert.strictEqual(bad.status, 1);
+  assert.match(bad.stderr, /wrong passphrase/);
+  assert(!fs.existsSync(at('y')));
+  assert.strictEqual(cli(['restore', ...files, '-o', at('y'), '--passphrase'], 'hunter2\n').status, 0);
+  assert.deepStrictEqual(fs.readFileSync(at('y')), secret);
+  assert.match(cli(['backup', at('secret'), '-o', at('z'), '--passphrase'], 'a\nb\n').stderr, /do not match/);
+});
+
+test('refuses oversize input and bad numbers', () => {
+  fs.writeFileSync(at('big'), Buffer.alloc(4097));
+  assert.match(cli(['backup', at('big'), '-o', at('no')]).stderr, /1 to 4096/);
+  assert.match(cli(['backup', at('secret'), '-o', at('no'), '-k', '9']).stderr, /2 <= K/);
+  assert(!fs.existsSync(at('no')));
+});
