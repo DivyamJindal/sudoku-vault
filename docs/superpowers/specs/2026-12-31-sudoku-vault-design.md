@@ -27,7 +27,7 @@ Pipeline: file -> compress -> encrypt -> Shamir split -> 7-byte chunks -> one gr
   sheets carry no information about the secret (only its rough size). This holds against any computer.
 - Optional passphrase: AES-256-GCM with a key from scrypt. No public-key cryptography anywhere,
   so attacks on RSA, elliptic curves or lattices do not apply.
-- Damage: a lost sheet is covered by the threshold; erased clues can often be re-solved; each page
+- Damage: a lost sheet is covered by the threshold; every printed clue is needed, so the spare sheets cover an unreadable grid; each grid
   carries a checksum so typos are located.
 - Output: one printable HTML file per sheet (print to PDF).
 - Single file of Python or JavaScript: **JavaScript**, so the CLI and web page share the codec. Node
