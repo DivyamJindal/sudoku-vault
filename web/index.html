@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku Vault</title>
+<meta name="description" content="Back up a small secret as printed sudoku sheets. Any 3 of 5 restore it.">
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--ink:#1c1b19;--dim:#6d685f;--line:#cfc9bc;--hi:#d9480f}
+@media(prefers-color-scheme:dark){:root{--bg:#141311;--card:#1e1d1a;--ink:#eeeae0;--dim:#a29c90;--line:#46423a;--hi:#ff8a4c}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:48px 16px}
+h1{font:700 2.4rem/1.15 Georgia,serif;margin:0 0 8px}
+a{color:var(--hi)}
+a.card{display:block;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0;text-decoration:none;color:var(--ink)}
+a.card b{color:var(--hi);display:block}
+.dim{color:var(--dim);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<h1>Sudoku Vault</h1>
+<p>Back up a 2FA seed, recovery codes or a small key on paper, as sudoku puzzles. By default it makes 5 sheets and any 3 restore it; 2 sheets do not reveal what is inside.</p>
+<a class="card" href="https://github.com/DivyamJindal/sudoku-vault"><b>Command line tool and source</b>Make and restore real backups. Runs offline, no dependencies.</a>
+<a class="card" href="explain.html"><b>How a message fits in a sudoku</b>Step through a grid cell by cell.</a>
+<a class="card" href="note.html"><b>Secret note puzzles</b>Hide a short note in puzzles for a friend. A toy, not encryption.</a>
+<p class="dim">Unaudited code. Read the limits in the README before trusting it with anything important.</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku as a Database</title>
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--ink:#1c1b19;--dim:#6d685f;--line:#cfc9bc;--hi:#d9480f;--soft:#fde8d8}
+@media(prefers-color-scheme:dark){:root{--bg:#141311;--card:#1e1d1a;--ink:#eeeae0;--dim:#a29c90;--line:#46423a;--hi:#ff8a4c;--soft:#43281a}}
+:root[data-theme="light"]{--bg:#f6f4ee;--card:#fff;--ink:#1c1b19;--dim:#6d685f;--line:#cfc9bc;--hi:#d9480f;--soft:#fde8d8}
+:root[data-theme="dark"]{--bg:#141311;--card:#1e1d1a;--ink:#eeeae0;--dim:#a29c90;--line:#46423a;--hi:#ff8a4c;--soft:#43281a}
+*{box-sizing:border-box}a{color:var(--hi)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:32px 16px 64px}
+h1{font:700 2.1rem/1.15 Georgia,serif;margin:0 0 8px}
+h2{font:700 1.25rem Georgia,serif;margin:36px 0 8px}
+h2 b{color:var(--hi);margin-right:8px}
+p{margin:8px 0}.dim{color:var(--dim);font-size:.9rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin:10px 0}
+input[type=text]{width:100%;font:inherit;font-size:1.15rem;padding:10px;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:8px}
+input[type=range]{width:100%;accent-color:var(--hi)}
+button{font:inherit;padding:7px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--hi);border-color:var(--hi);color:var(--bg)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.mono{font-family:ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(9,1fr);width:min(100%,396px);margin:12px auto;border:2px solid var(--ink);background:var(--card)}
+.grid div{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-width:0 1px 1px 0;font:600 1.2rem ui-monospace,Menlo,monospace}
+.grid div:nth-child(3n):not(:nth-child(9n)){border-right:2px solid var(--ink)}
+.grid div:nth-child(n+19):nth-child(-n+27),.grid div:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--ink)}
+.grid div.now{background:var(--hi);color:var(--bg)}
+.grid div.peer{background:var(--soft)}
+.chip{display:inline-block;text-align:center;border:1px solid var(--line);border-radius:6px;padding:2px 10px;margin:2px}
+.chip small{display:block;color:var(--dim);font-size:.7rem}
+.chip.pick{background:var(--hi);color:var(--bg);border-color:var(--hi)}.chip.pick small{color:var(--bg)}
+</style>
+</head>
+<body>
+<main>
+<p><a href="index.html">&larr; Sudoku Vault</a></p>
+<h1>Sudoku as a database</h1>
+<p>There are about 6.67 × 10²¹ finished sudoku grids. <em>Which one</em> you write down is information, so a message can live inside the grid with nothing hidden next to it.</p>
+
+<h2><b>1</b>Type a message</h2>
+<input type="text" id="msg" maxlength="28" value="Hello sir" aria-label="Message to store">
+<p class="dim">Each grid (a "page" of the database) holds 7 bytes. Longer messages spill onto more pages; a short page is padded with zero bytes.</p>
+<div class="row" id="pages"></div>
+
+<h2><b>2</b>Text becomes one big number</h2>
+<div class="card mono" id="num"></div>
+
+<h2><b>3</b>The number picks every digit</h2>
+<p>Go cell by cell. List the digits that still allow the grid to be finished. Divide the number by how many there are: the <b>remainder</b> picks the digit, and the quotient carries on to the next cell.</p>
+<div class="row"><button id="prev">◀ Back</button><button id="play">▶ Play</button><button id="next">Next ▶</button><span class="dim" id="where"></span></div>
+<input type="range" id="step" min="0" max="80" value="0" aria-label="Cell">
+<div class="grid" id="g1"></div>
+<div class="card" id="explain" aria-live="polite"></div>
+
+<h2><b>4</b>Disguise it as a puzzle</h2>
+<p>Erase digits for as long as only one solution remains. It now looks like a newspaper sudoku, and solving it brings the message back.</p>
+<div class="grid" id="g2"></div>
+<p class="dim" id="clues"></p>
+
+<h2><b>5</b>Read it back</h2>
+<p>Solve the puzzle. Walk the same 81 cells, note which option each digit was, and rebuild the number from those remainders.</p>
+<div class="card mono" id="back"></div>
+
+<h2>The catch</h2>
+<p>A grid stores 7 bytes, so writing the digits down takes more room than the message. A grid on its own is not encryption: anyone who knows the method can read it. Sudoku Vault gets its secrecy from somewhere else, by splitting the bytes into shares <em>before</em> they reach the grids.</p>
+</main>
+
+<script src="../src/codec.js"></script>
+
+<script>
+const $=id=>document.getElementById(id);
+for(const id of['g1','g2'])$(id).innerHTML='<div></div>'.repeat(81);
+let data,page=0,timer;
+
+const text=bytes=>new TextDecoder().decode(new Uint8Array(bytes)).replace(/\0+$/,'');
+const number=bytes=>bytes.reduce((x,b)=>x*256n+BigInt(b),1n); // leading 1 keeps zero bytes
+function build(){
+  const bytes=[...new TextEncoder().encode($('msg').value)];
+  data=[];
+  for(let i=0;i<Math.max(1,bytes.length);i+=7){
+    const b=bytes.slice(i,i+7);
+    while(b.length<7)b.push(0);
+    const g=encodeGrid(b),z=puzzle(g),back=[...decodeGrid(solve(z))];
+    const start=number(b),part=Array(81).fill(0),steps=[];
+    for(let c=0,x=start;c<81;c++){
+      const o=options(part,c),n=BigInt(o.length);
+      steps.push({o,k:Number(x%n),x,q:x/n});
+      part[c]=g[c];x/=n;
+    }
+    data.push({b,g,z,steps,start,r:{x:number(back),bytes:back}});
+  }
+  page=Math.min(page,data.length-1);
+  showPage();
+}
+function showPage(){
+  const p=data[page];
+  $('pages').replaceChildren(...data.map((d,i)=>{
+    const b=document.createElement('button');
+    b.textContent=`Page ${i+1}: “${text(d.b)}”`;
+    b.setAttribute('aria-pressed',i===page);
+    b.onclick=()=>{page=i;showPage()};
+    return b;
+  }));
+  $('num').innerHTML=`bytes: ${p.b.join(' ')}<br>in hex, with a leading 1: 1 ${p.b.map(b=>b.toString(16).padStart(2,'0')).join(' ')}<br>as one number: <b>${p.start}</b>`;
+  const z=p.z,r=p.r;
+  [...$('g2').children].forEach((c,i)=>c.textContent=z[i]||'');
+  $('clues').textContent=`${z.filter(Boolean).length} clues left, exactly one solution. (Characters split across pages may look garbled in the page buttons.)`;
+  $('back').innerHTML=`number: <b>${r.x}</b><br>bytes: ${r.bytes.join(' ')}<br>message: <b id="out"></b>`;
+  $('out').textContent=text(data.flatMap(d=>d.r.bytes));
+  showStep();
+}
+function showStep(){
+  const p=data[page],s=+$('step').value,st=p.steps[s];
+  [...$('g1').children].forEach((c,i)=>{c.textContent=i<=s?p.g[i]:'';c.className=i===s?'now':peers[s].includes(i)?'peer':''});
+  $('where').textContent=`cell ${s+1} of 81 · row ${(s/9|0)+1}, column ${s%9+1}`;
+  const n=st.o.length;
+  $('explain').innerHTML=`<p>${n===1?'Only one digit works here, so this cell stores nothing.':`${n} digits work here:`}</p>
+<div>${st.o.map((d,i)=>`<span class="chip mono${i===st.k?' pick':''}">${d}<small>#${i}</small></span>`).join('')}</div>
+<p class="mono">${st.x} ÷ ${n} = ${st.q}, remainder <b>${st.k}</b> → write <b>${st.o[st.k]}</b></p>
+${st.x===0n?'<p class="dim">The number is used up. The rest of the grid just takes the first option.</p>':''}`;
+}
+function go(s){$('step').value=Math.max(0,Math.min(80,s));showStep()}
+function stop(){clearInterval(timer);timer=0;$('play').textContent='▶ Play'}
+$('play').onclick=()=>{
+  if(timer)return stop();
+  if(+$('step').value===80)go(0);
+  $('play').textContent='❚❚ Pause';
+  timer=setInterval(()=>{go(+$('step').value+1);if(+$('step').value===80)stop()},450);
+};
+$('prev').onclick=()=>{stop();go(+$('step').value-1)};
+$('next').onclick=()=>{stop();go(+$('step').value+1)};
+$('step').oninput=()=>{stop();showStep()};
+let wait;
+$('msg').oninput=()=>{stop();clearTimeout(wait);wait=setTimeout(build,400)};
+
+build();
+</script>
+</body>
+</html>

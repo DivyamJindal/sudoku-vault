@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku secret note</title>
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--ink:#1c1b19;--dim:#6d685f;--line:#cfc9bc;--hi:#d9480f}
+@media(prefers-color-scheme:dark){:root{--bg:#141311;--card:#1e1d1a;--ink:#eeeae0;--dim:#a29c90;--line:#46423a;--hi:#ff8a4c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:32px 16px 64px}
+h1,h2{font-family:Georgia,serif}a{color:var(--hi)}.dim{color:var(--dim);font-size:.9rem}
+#note,textarea{width:100%;font:inherit;padding:10px;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:8px}
+textarea{font:13px/1.4 ui-monospace,Menlo,monospace;min-height:9em}
+button{font:inherit;padding:7px 14px;margin:8px 0;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(9,1fr);width:min(100%,396px);margin:16px auto;border:2px solid var(--ink);background:var(--card)}
+.grid>*{aspect-ratio:1;min-width:0;width:100%;display:flex;align-items:center;justify-content:center;border:solid var(--line);border-width:0 1px 1px 0;font:600 1.2rem ui-monospace,Menlo,monospace}
+.grid>input{padding:0;border-radius:0;text-align:center;background:transparent;color:var(--hi)}
+.grid>:nth-child(3n):not(:nth-child(9n)){border-right:2px solid var(--ink)}
+.grid>:nth-child(n+19):nth-child(-n+27),.grid>:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<p><a href="index.html">&larr; Sudoku Vault</a></p>
+<h1>Hide a note in a sudoku</h1>
+<p><strong>This is not encryption.</strong> Anyone who knows the method can read the note. For real secrets use the <a href="https://github.com/DivyamJindal/sudoku-vault">command line tool</a>, which splits them across several sheets.</p>
+
+<h2>Make puzzles</h2>
+<label for="note">Your note (up to 60 bytes)</label>
+<input type="text" id="note" value="Meet me at noon">
+<button id="make">Make puzzles</button>
+<p id="makeMsg" role="status"></p>
+<div id="grids"></div>
+<label for="out" class="dim">Send these lines to a friend (one puzzle per line, "." is blank)</label>
+<textarea id="out" readonly></textarea>
+
+<h2>Read a note</h2>
+<label for="in">Paste puzzles, one per line</label>
+<textarea id="in"></textarea>
+<button id="read">Read the note</button>
+<p id="readMsg" role="status"></p>
+</main>
+
+<script src="../src/codec.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+// payload: length byte, UTF-8 note, zero padding to whole grids
+$('make').onclick = () => {
+  const bytes = new TextEncoder().encode($('note').value);
+  $('grids').replaceChildren();
+  $('out').value = '';
+  if (!bytes.length || bytes.length > 60) {
+    $('makeMsg').textContent = `The note must be 1 to 60 bytes; this one is ${bytes.length}.`;
+    return;
+  }
+  const data = new Uint8Array(Math.ceil((bytes.length + 1) / 7) * 7);
+  data.set([bytes.length, ...bytes]);
+  const puzzles = [];
+  for (let i = 0; i < data.length; i += 7) puzzles.push(puzzle(encodeGrid(data.subarray(i, i + 7))));
+  puzzles.forEach((p, n) => {
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    grid.append(...p.map((d, i) => {
+      const cell = document.createElement(d ? 'div' : 'input');
+      if (d) cell.textContent = d;
+      else Object.assign(cell, { type: 'text', inputMode: 'numeric', maxLength: 1, ariaLabel: `puzzle ${n + 1}, row ${(i / 9 | 0) + 1}, column ${i % 9 + 1}` });
+      return cell;
+    }));
+    $('grids').append(grid);
+  });
+  $('out').value = puzzles.map(p => p.map(d => d || '.').join('')).join('\n');
+  $('makeMsg').textContent = `${puzzles.length} puzzle(s). Solve them for fun, or send the lines below.`;
+};
+
+$('read').onclick = () => {
+  try {
+    const lines = $('in').value.split('\n').map(l => l.replace(/\s/g, '')).filter(Boolean);
+    if (!lines.length || lines.length > 9) throw Error('paste 1 to 9 puzzles');
+    const data = lines.flatMap((line, n) => {
+      try {
+        if (!/^[0-9.]{81}$/.test(line)) throw Error('needs 81 characters of 0-9 or "."');
+        return [...decodeGrid(solve(Array.from(line, c => Number(c) || 0)))];
+      } catch (e) {
+        throw Error(`puzzle ${n + 1}: ${e.message}`);
+      }
+    });
+    const length = data[0];
+    if (!length || Math.ceil((length + 1) / 7) !== lines.length) throw Error('some puzzles are missing or extra');
+    $('readMsg').textContent = 'The note says: ' + new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(data.slice(1, length + 1)));
+  } catch (e) {
+    $('readMsg').textContent = 'Could not read it: ' + e.message;
+  }
+};
+</script>
+</body>
+</html>
